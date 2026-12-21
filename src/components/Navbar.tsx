@@ -1,4 +1,5 @@
 import Link from "next/link";
+import CartLink from "@/components/CartLink";
 
 export default function Navbar() {
   return (
@@ -12,6 +13,7 @@ export default function Navbar() {
           <Link href="/stores" className="hover:text-green-700">
             Supermarkets
           </Link>
+          <CartLink />
           <Link href="/login" className="hover:text-green-700">
             Login
           </Link>
