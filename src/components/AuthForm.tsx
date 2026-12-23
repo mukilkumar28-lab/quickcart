@@ -1,13 +1,22 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 
 type AuthFormProps = {
   mode: "login" | "register";
 };
 
+function homeForRole(role: string | null) {
+  if (role === "admin") return "/admin";
+  if (role === "owner") return "/owner";
+  return "/stores";
+}
+
 export default function AuthForm({ mode }: AuthFormProps) {
+  const router = useRouter();
   const isRegister = mode === "register";
 
   const [fullName, setFullName] = useState("");
@@ -15,11 +24,60 @@ export default function AuthForm({ mode }: AuthFormProps) {
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<"customer" | "owner">("customer");
   const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    // Phase 4: this will call Supabase Auth. For now we only show a message.
-    setMessage("Form works. Supabase login will be connected in Phase 4.");
+    setError("");
+    setMessage("");
+    setLoading(true);
+
+    const supabase = createClient();
+
+    try {
+      if (isRegister) {
+        const { data, error: signUpError } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { data: { full_name: fullName.trim(), role } },
+        });
+
+        if (signUpError) {
+          setError(signUpError.message);
+          return;
+        }
+
+        // No session means Supabase is waiting for email confirmation.
+        if (!data.session) {
+          setMessage("Account created. Check your email to confirm, then log in.");
+          return;
+        }
+
+        router.push(homeForRole(role));
+        router.refresh();
+        return;
+      }
+
+      const { data, error: signInError } =
+        await supabase.auth.signInWithPassword({ email, password });
+
+      if (signInError) {
+        setError(signInError.message);
+        return;
+      }
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", data.user.id)
+        .single();
+
+      router.push(homeForRole(profile?.role ?? null));
+      router.refresh();
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -101,11 +159,15 @@ export default function AuthForm({ mode }: AuthFormProps) {
 
         <button
           type="submit"
-          className="w-full rounded-lg bg-green-600 py-2 font-semibold text-white hover:bg-green-700"
+          disabled={loading}
+          className="w-full rounded-lg bg-green-600 py-2 font-semibold text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:bg-gray-300"
         >
-          {isRegister ? "Sign Up" : "Log In"}
+          {loading ? "Please wait..." : isRegister ? "Sign Up" : "Log In"}
         </button>
 
+        {error && (
+          <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>
+        )}
         {message && (
           <p className="rounded-lg bg-green-50 p-3 text-sm text-green-800">
             {message}
