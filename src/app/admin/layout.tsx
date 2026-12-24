@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import DashboardShell from "@/components/DashboardShell";
+import RoleGate from "@/components/RoleGate";
 
 const adminLinks = [
   { label: "Overview", href: "/admin" },
@@ -12,7 +14,9 @@ export default function AdminLayout({
 }) {
   return (
     <DashboardShell title="Admin Dashboard" links={adminLinks}>
-      {children}
+      <Suspense fallback={<p className="text-gray-500">Checking access...</p>}>
+        <RoleGate allowed={["admin"]}>{children}</RoleGate>
+      </Suspense>
     </DashboardShell>
   );
 }

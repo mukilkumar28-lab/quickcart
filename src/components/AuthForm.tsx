@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -16,7 +15,6 @@ function homeForRole(role: string | null) {
 }
 
 export default function AuthForm({ mode }: AuthFormProps) {
-  const router = useRouter();
   const isRegister = mode === "register";
 
   const [fullName, setFullName] = useState("");
@@ -45,17 +43,19 @@ export default function AuthForm({ mode }: AuthFormProps) {
 
         if (signUpError) {
           setError(signUpError.message);
+          setLoading(false);
           return;
         }
 
         // No session means Supabase is waiting for email confirmation.
         if (!data.session) {
           setMessage("Account created. Check your email to confirm, then log in.");
+          setLoading(false);
           return;
         }
 
-        router.push(homeForRole(role));
-        router.refresh();
+        // Full page load, so the server sees the new login cookie.
+        window.location.assign(homeForRole(role));
         return;
       }
 
@@ -64,6 +64,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
 
       if (signInError) {
         setError(signInError.message);
+        setLoading(false);
         return;
       }
 
@@ -73,9 +74,10 @@ export default function AuthForm({ mode }: AuthFormProps) {
         .eq("id", data.user.id)
         .single();
 
-      router.push(homeForRole(profile?.role ?? null));
-      router.refresh();
-    } finally {
+      // Full page load, so the server sees the new login cookie.
+      window.location.assign(homeForRole(profile?.role ?? null));
+    } catch {
+      setError("Something went wrong. Please try again.");
       setLoading(false);
     }
   }
